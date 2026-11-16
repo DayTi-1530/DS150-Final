@@ -1,0 +1,322 @@
+% Import
+[auxFile, auxPath]= uigetfile({'*.txt'}, 'Select auxFile1', 'W:\chem\Cleary\Student work\Timothy Day\2026 OACES Field Campaign');
+aux1=readtable(fullfile(auxPath,auxFile));
+[specFile, specPath]= uigetfile({'*.txt'}, 'Select specFile1', 'W:\chem\Cleary\Student work\Timothy Day\2026 OACES Field Campaign');
+spec1=(readtable(fullfile(specPath,specFile)));
+% Make time into number format
+spec1.Properties.VariableNames(1) = "Var1";
+spec1.Var1=datenum(spec1.Var1); %Uncomment line 7 if error in 8
+aux1=table2array(aux1);
+spec1=table2array(spec1);
+
+aux=[aux1];
+spec= [spec1];
+
+
+% Time Averaging
+epochOffset = 2082844800;
+Time = aux(:,1);
+unixSeconds = Time - epochOffset;
+Time = datetime(unixSeconds,'ConvertFrom','posixtime','TimeZone', 'UTC');
+Time = string(Time);
+Time = split(Time , ':');
+Seconds = Time(:,3);
+Seconds = double(Seconds);
+T = linspace(1,60,60);
+T = transpose(T);
+T60 = round((size(Seconds,1)/60))+4; %Might have to change this 
+T2 = repmat(T,T60,1);
+T3=repmat(60,60,1);
+T4=[];
+t=0;
+while t<T60
+    Tmult=T3.*t;
+T4=[T4;Tmult];
+t=t+1;
+end
+T5 = T2+T4;
+Tindex1=Seconds(1);
+Tindex2=Seconds(end);
+Sindex1 = find(T2==Tindex1,1,'first');
+Sindex2 = find(T2==Tindex2);
+Sindex2 = Sindex2(end); %might neeed to remove this
+T5Cut=T5(Sindex1:Sindex2);
+T2Cut=T2(Sindex1:Sindex2);
+Sf=diff(Seconds);
+Sf2=find(Sf<0);
+s=1;
+SecondsR=Seconds;
+while s<size(Sf2,1)+1
+  SecondsR(Sf2(s)+1:end)= SecondsR(Sf2(s)+1:end)+60;
+   s=s+1;
+end
+specTA=interp1(SecondsR,spec(:,2:end),T5Cut);
+specTA=[T5Cut,specTA];
+
+% New sampleindex
+NRowindex=find(Sf==2);
+aux(:,1)=SecondsR;
+Aux=interp1(SecondsR,aux,T5Cut);
+Current=Aux(:,2);
+
+% Part 1
+Cavity_P=(Aux(:,12));
+Cavity_T=(Aux(:,10));
+Density=(Cavity_P/1000)./(Cavity_T+273.15)./83.1446261815324.*(6.02214076*10^23);
+
+% Part 2 calculating cross sections
+
+pixelarray=[0:2047];
+wavelength = 320.9 + (0.118184*(pixelarray)) + (-9.76853*(10^(-6)) *(pixelarray.^2));
+
+wavenumber = 1./(wavelength.*(10^(-7)));
+
+% Index different air
+DBindex=find(Current==311);
+Sampleindex=find(Current==1);
+Heindex=find(Current==211);
+ZAindex=find(Current==201);
+
+% Average Density
+DarkDensity=mean(Density(DBindex,:));
+HeDensity=mean(Density(Heindex,:));
+ZADensity=mean(Density(ZAindex,:));
+SampleDensity=mean(Density(Sampleindex,:));
+
+% Calculate Cross Sections
+CrossDensity=2.546899*(10^19);
+CrossDensity2=2.68678*(10^19);
+Hen=((2283+((1.8102*(10^13))./((1.5342*(10^10))-(wavenumber.^2))))+(10^8))./(10^8);
+HeCross=(((24*(pi^3)).*(wavenumber.^4))./(CrossDensity.^2)).*((((Hen.^2)-1)./((Hen.^2)+2)).^2);
+
+N2n=((5677.465+((318.81874*(10^12))./((14.4*(10^9))-(wavenumber.^2))))+(10^8))./(10^8);
+N2k=1.034+((3.17*(10^(-12))).*wavenumber);
+N2Cross=((((24.*(pi^3)).*(wavenumber.^4))./(CrossDensity.^2)).*((((N2n.^2)-1)./((N2n.^2)+2)).^2)).*N2k;
+
+O2n=((20564.8+((2.480899*(10^13))./((4.09*(10^9))-(wavenumber.^2))))+(10^8))./(10^8);
+O2k=1.09+(1.385*(10^(-11))*(wavenumber.^2))+(1.448*(10^(-20))*(wavenumber.^4));
+O2Cross=((((24.*(pi^3)).*(wavenumber.^4))./((CrossDensity2).^2)).*((((O2n.^2)-1)./((O2n.^2)+2)).^2)).*O2k;
+
+Arn=((6432.135+((286.06021*(10^12))./((14.4*(10^9))-(wavenumber.^2)))+(10^8))./(10^8));
+ArCross=((24.*(pi^3).*(wavenumber.^4))./(CrossDensity.^2)).*((((Arn.^2)-1)./((Arn.^2)+2)).^2);
+
+ZACross=(0.7809.*N2Cross) + (0.2095.*O2Cross) + (0.0093*ArCross);
+
+SampleCross=ZACross;
+
+% Part 3 correction factor
+% Need to change to our numbers later
+%UWEC
+intercept=1.02142;
+coef1=-7.89628e-6;
+coef2=8.11334e-10;
+coef3=-4.4426e-14;
+coef4=1.3976e-18;
+coef5=-2.55021e-23;
+coef6=2.50441e-28;
+coef7=-1.02086e-33;
+
+Counts=specTA(:,2:end);
+CorrectionFactor=intercept+(coef1*Counts)+(coef2*(Counts.^2))+(coef3*(Counts.^3))+(coef4*(Counts.^4))+(coef5*(Counts.^5))+(coef6*(Counts.^6))+(coef7*(Counts.^7));
+TrueCounts=Counts./CorrectionFactor;
+ZeroCounts=TrueCounts-DarkCounts;
+ZeroHeCounts1=HeCounts1-DarkCounts;
+ZeroZACounts1=ZACounts1-DarkCounts;
+% Part 5 subtract the zero
+% Option 1
+DarkCounts=mean(TrueCounts(DBindex,:));
+DiffHe=diff(Heindex);
+DiffHe2=diff(DiffHe); %This is for two He runs per file
+DiffHeindex=find(DiffHe2>0);
+HeCounts1=mean(TrueCounts(Heindex,:));
+
+% Part 6 calculate reflectivity
+ZAScat=ZACross.*ZADensity;
+HeScat=HeCross.*HeDensity;
+Length=22;
+    Reflectivity1=1.-(Length.*((((ZeroZACounts1./ZeroHeCounts1).*ZAScat)-HeScat)./(1-(ZeroZACounts1./ZeroHeCounts1))));
+
+% Part 7 Calculating absorption
+Sampleindex=find(Current==1);
+Heindex=find(Current==211);
+
+SampleScat=SampleCross.*SampleDensity;
+DeltaScat=ZAScat-SampleScat;
+SampleCounts=ZeroCounts(Sampleindex,:);
+Absorption1=[];
+
+siz=size(SampleCounts);
+m=siz(1);
+
+n=1;
+L=m+1;
+k=Sampleindex(end);
+while n<m+1
+A=((((1-Reflectivity1)./Length)+ZACross).*((ZeroZACounts1./SampleCounts(n,:))-1))+DeltaScat;
+Absorption1=[Absorption1;A];
+n=n+1;
+end
+Absorption=Absorption1;
+
+
+% Part 8 Creating a literature cross section
+% Import the literature cross
+NO2Cross=readtable("W:\chem\Cleary\Student work\OACES 2026 Work\OACES prototype code\Files for UWEC to write code\Literature cross sections\NO2_Vandaele(1998)_294K_238-667nm.txt");
+
+CHOCHOCross=readtable("W:\chem\Cleary\Student work\OACES 2026 Work\OACES prototype code\Files for UWEC to write code\Literature cross sections\CHOCHO_Volkamer(2005)_296K_250.031-526.168nm(0.001nm).txt");
+H2OCross=readtable("W:\chem\Cleary\Student work\Timothy Day\H2O_Coheur(2002)_290K_396-755nm(line intensities).txt");
+IOCross=readtable("W:\chem\Cleary\Student work\Timothy Day\IO_Spietz(2005)_298K_418.97-597.77nm(1.3nm,vac).txt");
+O4Cross=readtable("W:\chem\Cleary\Student work\Timothy Day\O4_Hermans(2011)_298K_335.59-666.63nm.txt");
+NO2Cross=table2array(NO2Cross);
+CHOCHOCross=table2array(CHOCHOCross);
+H2OCross=table2array(H2OCross);
+IOCross=table2array(IOCross);
+O4Cross=table2array(O4Cross);
+
+% Gausian distribution
+FWHM_nm = 2.0;
+
+% NO2 literature wavelength grid
+NO2spacing = mean(diff(NO2Cross(:,1)));
+NO2FWHMpix = FWHM_nm / NO2spacing;
+NO2sigma = NO2FWHMpix / (2*sqrt(2*log(2)));
+
+NO2halfWidth = ceil(5*NO2sigma);
+xNO2 = (-NO2halfWidth:NO2halfWidth)';
+gaussNO2 = exp(-xNO2.^2/(2*NO2sigma^2));
+gaussNO2 = gaussNO2/sum(gaussNO2);
+
+% Convolve NO2 cross section
+ConNO2 = conv(NO2Cross(:,2),gaussNO2,'same');
+
+% Interpolate to instrument wavelength grid
+ConNO2Int = interp1(NO2Cross(:,1),ConNO2,wavelength,'linear',NaN);
+
+% H2O: only use this convolution if column 2 is
+% a cross section on the wavelength grid in column 1.
+H2Ospacing = mean(diff(H2OCross(:,1)));
+H2OFWHMpix = FWHM_nm / H2Ospacing;
+H2Osigma = H2OFWHMpix / (2*sqrt(2*log(2)));
+
+H2OhalfWidth = ceil(5*H2Osigma);
+xH2O = (-H2OhalfWidth:H2OhalfWidth)';
+gaussH2O = exp(-xH2O.^2/(2*H2Osigma^2));
+gaussH2O = gaussH2O/sum(gaussH2O);
+
+ConH2O = conv(H2OCross(:,2),gaussH2O,'same');
+ConH2OInt = interp1(H2OCross(:,1),ConH2O,wavelength,'linear',NaN);
+
+% CHOCHO
+% Keep only rows with finite wavelength and cross-section values
+valid = isfinite(CHOCHOCross(:,1)) & isfinite(CHOCHOCross(:,2));
+CHOCHOdata = CHOCHOCross(valid,:);
+
+% Sort by wavelength
+CHOCHOdata = sortrows(CHOCHOdata,1);
+
+% Remove duplicate wavelength values
+[~,idx] = unique(CHOCHOdata(:,1),'stable');
+CHOCHOdata = CHOCHOdata(idx,:);
+
+% Calculate wavelength spacing
+CHOCHOspacing = median(diff(CHOCHOdata(:,1)));
+
+CHOCHOFWHMpix = FWHM_nm / CHOCHOspacing;
+CHOCHOsigma = CHOCHOFWHMpix / (2*sqrt(2*log(2)));
+
+CHOCHOhalfWidth = ceil(5*CHOCHOsigma);
+xCHOCHO = (-CHOCHOhalfWidth:CHOCHOhalfWidth)';
+gaussCHOCHO = exp(-xCHOCHO.^2/(2*CHOCHOsigma^2));
+gaussCHOCHO = gaussH2O/sum(gaussH2O);
+
+ConCHOCHO = conv(CHOCHOdata(:,2),gaussCHOCHO,'same');
+ConCHOCHOInt = interp1(CHOCHOdata(:,1),ConCHOCHO,wavelength,'linear',NaN);
+
+% IO
+IOspacing = mean(diff(IOCross(:,1)));
+IOFWHMpix = FWHM_nm / IOspacing;
+IOsigma = IOFWHMpix / (2*sqrt(2*log(2)));
+
+IOhalfWidth = ceil(5*IOsigma);
+xIO = (-IOhalfWidth:IOhalfWidth)';
+gaussIO = exp(-xIO.^2/(2*IOsigma^2));
+gaussIO = gaussIO/sum(gaussIO);
+
+ConIO = conv(IOCross(:,2),gaussIO,'same');
+ConIOInt = interp1(IOCross(:,1),ConIO,...
+                   wavelength,'linear',NaN);
+% O4
+O4spacing = mean(diff(O4Cross(:,1)));
+O4FWHMpix = FWHM_nm / O4spacing;
+O4sigma = O4FWHMpix / (2*sqrt(2*log(2)));
+
+O4halfWidth = ceil(5*O4sigma);
+xO4 = (-O4halfWidth:O4halfWidth)';
+gaussO4 = exp(-xO4.^2/(2*O4sigma^2));
+gaussO4 = gaussO4/sum(gaussO4);
+
+ConO4 = conv(O4Cross(:,2),gaussO4,'same');
+ConO4Int = interp1(O4Cross(:,1),ConO4,...
+                   wavelength,'linear',NaN);
+
+% Part 9
+TotalAbsorption=(SampleDensity*(ConIOInt))+(SampleDensity*(ConH2OInt))+(SampleDensity*(ConNO2Int))+(SampleDensity*(ConCHOCHOInt))+(SampleDensity*(ConO4Int));
+
+GoodAbsorption = Absorption(:,1122:1444);
+S = GoodAbsorption';
+
+NO2 = transpose(ConNO2Int(1122:1444));
+H2O = transpose(ConH2OInt(1122:1444));
+CHOCHO = transpose(ConCHOCHOInt(1122:1444));
+IO = transpose(ConIOInt(1122:1444));
+O4 = transpose(ConO4Int(1122:1444));
+
+% Polynomial
+n = linspace(-1,1,323)';
+poly = [ones(323,1),n,n.^2,n.^3,n.^4];
+
+% Make matrix
+X = [(NO2), (H2O), (CHOCHO), (IO), (O4), poly]; %Use line 355 not 356
+% Scale columns
+columnScale = vecnorm(X,2,1);
+columnScale(columnScale == 0) = 1;
+Xscaled = X ./ columnScale;
+
+% Fit measured spectra
+Bscaled = Xscaled \ S;
+B = Bscaled ./ columnScale';
+
+% Extract coefficients
+NO2Coeff = B(1,:);
+H2OCoeff = B(2,:);
+CHOCHOCoeff = B(3,:);
+IOCoeff = B(4,:);
+O4Coeff = B(5,:)
+BaselineCoeff = B(6:end,:);
+
+% Reconstruct fit
+Sfit = X*B;
+BaselineFit = poly*BaselineCoeff;
+
+% Convert to ppb
+B=transpose(B);
+
+Conc=[B];
+Conc=Conc/SampleDensity;
+Conc=Conc*(10^9);
+
+
+figure;plot(wavelength(  1122:1444), Reflectivity1(  1122:1444));
+xlabel('Wavelength (nm)')
+ylabel('Reflectivity');
+title(input('Reflectivity Plot Name: ', 's'))
+
+figure;plot(T5Cut,Counts(:,1350))
+xlabel('Time (s)')
+ylabel('Counts');
+title(input('Counts Plot Name: ', 's'))
+
+figure;plot(T5Cut(Sampleindex(1):(Sampleindex(end))),Conc(:,1))
+xlabel('Time (s)')
+ylabel('NO_2 (ppb)');
+title(input('Conc Plot Name: ', 's'))
