@@ -141,4 +141,4 @@ H2OCross = pd.read_csv('/data/users/daytm1530/my_ds150/FinalProject/Spectra/H2O_
 IOCross = pd.read_csv('/data/users/daytm1530/my_ds150/FinalProject/Spectra/IO_Spietz(2005)_298K_418.97-597.77nm(1.3nm,vac).txt', sep='\t', header=None)
 O4Cross = pd.read_csv('/data/users/daytm1530/my_ds150/FinalProject/Spectra/O4_Hermans(2011)_298K_335.59-666.63nm.txt', sep='\t', header=None)
 
-#Convolve the literature cross sections
+# Convolve the literature cross sections
