@@ -142,3 +142,138 @@ IOCross = pd.read_csv('/data/users/daytm1530/my_ds150/FinalProject/Spectra/IO_Sp
 O4Cross = pd.read_csv('/data/users/daytm1530/my_ds150/FinalProject/Spectra/O4_Hermans(2011)_298K_335.59-666.63nm.txt', sep='\t', header=None)
 
 # Convolve the literature cross sections
+FWHM_nm = 2.0
+
+#NO2 literature wavelength grid
+NO2spacing = np.mean(np.diff(NO2Cross.iloc[:, 0]))
+NO2FWHMpix = FWHM_nm / NO2spacing
+NO2sigma = NO2FWHMpix / (2 * np.sqrt(2 * np.log(2)))
+
+NO2halfWidth = int(np.ceil(5 * NO2sigma))
+xNO2 = np.arange(-NO2halfWidth, NO2halfWidth + 1)
+gaussNO2 = np.exp(-(xNO2**2) / (2 * NO2sigma**2))
+gaussNO2 = gaussNO2 / np.sum(gaussNO2)
+
+ConNO2 = np.convolve(NO2Cross.iloc[:, 1], gaussNO2, mode='same')
+
+interp_func = interp1d(NO2Cross.iloc[:, 0], ConNO2,kind='linear', bounds_error=False, fill_value=np.nan)
+ConNO2Int = interp_func(wavelength)
+
+#H2O
+H2Ospacing = np.mean(np.diff(H2OCross.iloc[:, 0]))
+H2OFWHMpix = FWHM_nm / H2Ospacing
+H2Osigma = H2OFWHMpix / (2 * np.sqrt(2 * np.log(2)))
+
+H2OhalfWidth = int(np.ceil(5 * H2Osigma))
+xH2O = np.arange(-H2OhalfWidth, H2OhalfWidth + 1)
+gaussH2O = np.exp(-(xH2O**2) / (2 * H2Osigma**2))
+gaussH2O = gaussH2O / np.sum(gaussH2O)
+
+ConH2O = np.convolve(H2OCross.iloc[:, 1], gaussH2O, mode='same')
+
+interp_func = interp1d(H2OCross.iloc[:, 0],ConH2O,kind='linear',bounds_error=False,fill_value=np.nan)
+ConH2OInt = interp_func(wavelength)
+
+# CHOCHO
+# Keep only rows with finite wavelength and cross-section values
+valid = (np.isfinite(CHOCHOCross.iloc[:, 0]) & np.isfinite(CHOCHOCross.iloc[:, 1]))
+
+CHOCHOdata = CHOCHOCross.loc[valid, :].copy()
+
+# Remove duplicate wavelength values (keep first occurrence)
+CHOCHOdata = CHOCHOdata.drop_duplicates(subset=CHOCHOdata.columns[0], keep='first')
+
+CHOCHOspacing = np.median(np.diff(CHOCHOdata.iloc[:, 0]))
+CHOCHOFWHMpix = FWHM_nm / CHOCHOspacing
+CHOCHOsigma = CHOCHOFWHMpix / (2 * np.sqrt(2 * np.log(2)))
+
+CHOCHOhalfWidth = int(np.ceil(5 * CHOCHOsigma))
+xCHOCHO = np.arange(-CHOCHOhalfWidth, CHOCHOhalfWidth + 1)
+gaussCHOCHO = np.exp(-(xCHOCHO**2) / (2 * CHOCHOsigma**2))
+gaussCHOCHO = gaussCHOCHO / np.sum(gaussCHOCHO)
+
+ConCHOCHO = np.convolve(CHOCHOdata.iloc[:, 1],gaussCHOCHO,mode='same')
+
+interp_func = interp1d(CHOCHOdata.iloc[:, 0],ConCHOCHO,kind='linear',bounds_error=False,fill_value=np.nan)
+ConCHOCHOInt = interp_func(wavelength)
+
+# IO
+IOspacing = np.mean(np.diff(IOCross.iloc[:, 0]))
+IOFWHMpix = FWHM_nm / IOspacing
+IOsigma = IOFWHMpix / (2 * np.sqrt(2 * np.log(2)))
+
+IOhalfWidth = int(np.ceil(5 * IOsigma))
+xIO = np.arange(-IOhalfWidth, IOhalfWidth + 1)
+gaussIO = np.exp(-(xIO**2) / (2 * IOsigma**2))
+gaussIO = gaussIO / np.sum(gaussIO)
+
+ConIO = np.convolve(IOCross.iloc[:, 1], gaussIO, mode='same')
+
+interp_func = interp1d(IOCross.iloc[:, 0],ConIO,kind='linear',bounds_error=False,fill_value=np.nan)
+ConIOInt = interp_func(wavelength)
+
+
+# O4
+O4spacing = np.mean(np.diff(O4Cross.iloc[:, 0]))
+O4FWHMpix = FWHM_nm / O4spacing
+O4sigma = O4FWHMpix / (2 * np.sqrt(2 * np.log(2)))
+
+O4halfWidth = int(np.ceil(5 * O4sigma))
+xO4 = np.arange(-O4halfWidth, O4halfWidth + 1)
+gaussO4 = np.exp(-(xO4**2) / (2 * O4sigma**2))
+gaussO4 = gaussO4 / np.sum(gaussO4)
+
+ConO4 = np.convolve(O4Cross.iloc[:, 1], gaussO4, mode='same')
+
+interp_func = interp1d(O4Cross.iloc[:, 0],ConO4,kind='linear',bounds_error=False,fill_value=np.nan)
+ConO4Int = interp_func(wavelength)
+
+#Part 9 Linear Alegebra
+
+GoodAbsorption = np.array(Absorption[:,1121:1444])
+S = GoodAbsorption.T
+
+#Orient arrays
+NO2 = np.array(ConNO2Int[1121:1444])
+H2O = np.array(ConH2OInt[1121:1444])
+CHOCHO = np.array(ConCHOCHOInt[1121:1444])
+IO = np.array(ConIOInt[1121:1444])
+O4 = np.array(ConO4Int[1121:1444])
+
+#Polynomial
+n = np.linspace(-1, 1, 323)
+poly = np.column_stack((np.ones(323),n,n**2,n**3,n**4))
+
+#Make matrix
+X = np.column_stack((NO2, H2O, CHOCHO, IO, O4, poly))
+X = X
+# Scale columns
+columnScale = np.linalg.norm(X, axis=0)
+columnScale[columnScale == 0] = 1
+Xscaled = (X / columnScale)
+
+#Fit the spectra
+Bscaled = np.linalg.lstsq(Xscaled, S, rcond=None)[0]
+B = Bscaled / columnScale[:, np.newaxis]
+
+# Extract coefficients
+NO2Coeff = B[0, :]
+H2OCoeff = B[1, :]
+CHOCHOCoeff = B[2, :]
+IOCoeff = B[3, :]
+O4Coeff = B[4, :]
+BaselineCoeff = B[5:, :]
+
+print(X.shape)
+print(B.shape)
+# Reconstruct fit
+Sfit = X @ B
+BaselineFit = poly @ BaselineCoeff
+
+# Convert to ppb
+B=B.T
+Conc=B
+Conc=Conc/SampleDensity
+Conc=Conc*(10**9)
+
+# Ploting
