@@ -264,8 +264,9 @@ IOCoeff = B[3, :]
 O4Coeff = B[4, :]
 BaselineCoeff = B[5:, :]
 
-print(X.shape)
-print(B.shape)
+# print(X.shape)
+# print(B.shape)
+
 # Reconstruct fit
 Sfit = X @ B
 BaselineFit = poly @ BaselineCoeff
@@ -277,3 +278,121 @@ Conc=Conc/SampleDensity
 Conc=Conc*(10**9)
 
 # Ploting
+fig, ax = plt.subplots()
+ax.plot(wavelength[1122:1444], Reflectivity[1122:1444])
+ax.set_xlabel('Wavelength (nm)')
+ax.set_ylabel('Reflectivity')
+ax.set_title('Reflectivity of Pure NO_2')
+plt.show()
+
+fig, ax = plt.subplots()
+ax.plot(T5Cut,Counts[:,1350])
+ax.set_xlabel('Time (s)')
+ax.set_ylabel('Counts');
+ax.set_title('Counts at 1350nm')
+plt.show()
+
+fig, ax = plt.subplots()
+ax.plot(T5Cut[Sampleindex[0]-1:Sampleindex[-1]],Conc[:,0])
+ax.set_xlabel('Time (s)')
+ax.set_ylabel('NO_2 (ppb)')
+ax.set_yticks([0,5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80])
+ax.set_title('Concentration of NO_2')
+plt.show()
+
+# Polynomial Fitting
+def plot_spectral_fit(w1, w2):
+
+    # Wavelength range
+    s = (w1-w2)+1
+    mid = int(s/2)
+    pixelRange = list(range(w1, w2))
+    waveRange = wavelength[pixelRange]
+    print(len(waveRange))
+    nPixels = len(pixelRange)
+    Measured = GoodAbsorption[s,:]
+
+    # Polynomial baseline
+    PolyFit = BaselineFit[:,s]
+
+    # Individual fitted components
+    NO2Fit = X[:,1] * B[s,1]
+    H2OFit = X[:,2] * B[s,1]
+    CHOCHOFit = X[:,3] * B[s,1]
+    IOFit = X[:,4] * B[s,1]
+    O4Fit = X[:,5] * B[s,1]
+    # Create figure
+    fig, axes = plt.subplots(4, 2,figsize=(13.5, 6.5),facecolor='white')
+
+    fig.subplots_adjust(hspace=0.4,wspace=0.25)
+
+    # Top left: Measured spectrum and complete fit (spectrum 415)
+    ax = axes[0,0]
+    ax.plot(waveRange, GoodAbsorption[mid,:],'k-', linewidth=1.2)
+    ax.plot(waveRange, Sfit[:, mid], 'r-', linewidth=1.2)
+    ax.set_title('Total Spectrum')
+    ax.set_ylabel('Extinction')
+    ax.legend(['Measured', 'Fitted'])
+    ax.grid(True)
+
+    # Top right: Residual (spectrum 323)
+    ax = axes[0, 1]
+    ax.plot(waveRange, Measured - Sfit[:, mid],'r-', linewidth=1.2)
+    ax.axhline(0, color='k', linestyle='-')
+    ax.set_title('Residual')
+    ax.set_ylabel('Extinction')
+    ax.grid(True)
+
+    # Second row left: CHOCHO
+    ax = axes[1, 0]
+    ax.plot(waveRange, CHOCHOFit,'b-', linewidth=1.2)
+    ax.set_title('CHOCHO')
+    ax.set_ylabel('Extinction')
+    ax.grid(True)
+
+    # Second row right: H2O
+    ax = axes[1, 1]
+    ax.plot(waveRange, H2OFit,'b-', linewidth=1.2)
+    ax.set_title('H2O')
+    ax.set_ylabel('Extinction')
+    ax.grid(True)
+
+    # Third row left: IO
+    ax = axes[2, 0]
+    ax.plot(waveRange, IOFit,'b-', linewidth=1.2)
+    ax.set_title('IO')
+    ax.set_ylabel('Extinction')
+    ax.grid(True)
+
+    # Third row right: NO2
+    ax = axes[2, 1]
+    ax.plot(waveRange, NO2Fit,'b-', linewidth=1.2)
+    ax.set_title('NO2')
+    ax.set_ylabel('Extinction')
+    ax.grid(True)
+
+    # Bottom left: O4
+    ax = axes[3, 0]
+    ax.plot(waveRange, O4Fit,'b-', linewidth=1.2)
+    ax.set_title('O4')
+    ax.set_ylabel('Extinction')
+    ax.set_xlabel('Wavelength (nm)')
+    ax.grid(True)
+
+    # Bottom right: Polynomial baseline
+    ax = axes[3, 1]
+    ax.plot(waveRange, PolyFit,'b-', linewidth=1.2)
+    ax.set_title('Polynomial Baseline')
+    ax.set_ylabel('Extinction')
+    ax.set_xlabel('Wavelength (nm)')
+    ax.grid(True)
+
+    # Format axes
+    for ax in axes.flat:
+        ax.set_xlim([np.min(waveRange), np.max(waveRange)])
+        ax.tick_params(axis='both', labelsize=9)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+
+    plt.show()
+plot_spectral_fit(1121,1444)
