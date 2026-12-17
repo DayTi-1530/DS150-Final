@@ -12,5 +12,6 @@ DS150-Final
 ## How to Run
 
 1. Clone this repository
-2. Open `analysis.ipynb`(or whatever file for your final project) in Jupyter or VS Code (open in your local computer if you have Python and Jupyter; otherwise use OpenonDemand Jupyter app)
-3. Run all cells from top to bottom
+2. Open a Jupyter lab file and paste OACES_PYTHON.py into a single cell.
+3. Run the cell
+4. The graphs should come up at the bottom
