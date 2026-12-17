@@ -289,7 +289,7 @@ fig, ax = plt.subplots()
 ax.plot(T5Cut,Counts[:,1350])
 ax.set_xlabel('Time (s)')
 ax.set_ylabel('Counts');
-ax.set_title('Counts at 1350nm')
+ax.set_title('Counts at pixel 1350')
 plt.show()
 
 fig, ax = plt.subplots()
